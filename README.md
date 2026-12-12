@@ -2,7 +2,6 @@
 
 Windows 上类似 QQ 侧边隐藏的轻量 AI 工作台。鼠标靠近屏幕右侧边缘时滑出，离开后自动隐藏；中间是 TipTap 文档编辑器，底部是可展开的 AI 助手，旁边还有日期、天气和文本工具。
 
-![PromptFloat panel](docs/final-ui.png)
 
 ## 技术栈
 
