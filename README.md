@@ -202,18 +202,22 @@ PromptFloat/
 
 ## GitHub
 
-项目已可通过 SSH 认证 GitHub 账号 `qwelongh`。当前没有远端仓库，也没有 `gh` CLI 和 GitHub Token，因此无法自动创建远端仓库。
+仓库：<https://github.com/qwelongh/PromptFloat>
 
-在 GitHub 创建空仓库后执行：
+源码已推送到 `main`。GitHub Actions 工作流位于 [`.github/workflows/windows-build.yml`](.github/workflows/windows-build.yml)，支持：
+
+- 手动触发 Windows 构建；
+- 推送 `v*` tag 时自动构建；
+- 上传 NSIS 安装包和绿色版 ZIP 作为 Actions artifact。
+
+克隆：
 
 ```powershell
-cd D:\vscode\PromptFloat
-git remote add origin git@github.com:<你的账号>/PromptFloat.git
-git branch -M main
-git push -u origin main
+git clone git@github.com:qwelongh/PromptFloat.git
+cd PromptFloat
 ```
 
-建议只把源码推到 Git，把 `target\`、`node_modules\`、安装包和绿色版 ZIP 作为 Release 附件上传。
+建议只把源码推到 Git，把 `target\`、`node_modules\`、安装包和绿色版 ZIP 作为 GitHub Release 附件上传，不要提交到仓库。
 
 ## 开发阶段
 
