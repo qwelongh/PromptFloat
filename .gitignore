@@ -19,3 +19,5 @@ docs/*-ui.png
 !docs/final-ui.png
 
 portable/
+
+src-tauri/.cargo/
