@@ -1,0 +1,103 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (for example v0.1.0)"
+        required: true
+        default: "v0.1.0"
+
+permissions:
+  contents: write
+
+env:
+  RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
+
+jobs:
+  build:
+    runs-on: windows-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "src-tauri -> target"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build Tauri app (NSIS installer)
+        run: npm run tauri build
+
+      - name: Build portable package (ZIP)
+        shell: pwsh
+        run: ./scripts/build-portable.ps1
+
+      - name: Collect artifacts
+        shell: pwsh
+        run: |
+          $version = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          $dist = "dist-release"
+          New-Item -ItemType Directory -Force $dist | Out-Null
+          $setup = Get-ChildItem "src-tauri/target/release/bundle/nsis/*.exe" | Select-Object -First 1
+          $portable = Get-ChildItem "src-tauri/target/release/bundle/portable/*.zip" | Select-Object -First 1
+          Copy-Item $setup.FullName "$dist/PromptFloat_${version}_x64-setup.exe"
+          Copy-Item $portable.FullName "$dist/PromptFloat_${version}_x64_portable.zip"
+          Get-ChildItem $dist | Select-Object Name, Length
+          "RELEASE_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Write release notes
+        shell: pwsh
+        run: |
+          $lines = @(
+            "PromptFloat $($env:RELEASE_VERSION) Windows build",
+            "",
+            "**Installer (NSIS, current user)**",
+            "- ``PromptFloat_$($env:RELEASE_VERSION)_x64-setup.exe``",
+            "",
+            "**Portable (no installation)**",
+            "- ``PromptFloat_$($env:RELEASE_VERSION)_x64_portable.zip`` - extract and run ``PromptFloat.exe``;",
+            "  all data stays inside the extracted folder under ``data\\``.",
+            "",
+            "The binaries are not code signed. If SmartScreen appears, choose More info -> Run anyway."
+          )
+          Set-Content -Path release-notes.md -Value $lines -Encoding utf8
+
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: PromptFloat-windows
+          if-no-files-found: error
+          path: dist-release/*
+
+      - name: Publish GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view $env:RELEASE_TAG --repo $env:GITHUB_REPOSITORY *> $null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $env:RELEASE_TAG --repo $env:GITHUB_REPOSITORY --title "PromptFloat $($env:RELEASE_VERSION)" --notes-file release-notes.md
+            if ($LASTEXITCODE -ne 0) { throw "gh release create failed" }
+          }
+          gh release upload $env:RELEASE_TAG --repo $env:GITHUB_REPOSITORY "dist-release/PromptFloat_${env:RELEASE_VERSION}_x64-setup.exe" "dist-release/PromptFloat_${env:RELEASE_VERSION}_x64_portable.zip" --clobber
+          if ($LASTEXITCODE -ne 0) { throw "gh release upload failed" }
+          gh release view $env:RELEASE_TAG --repo $env:GITHUB_REPOSITORY
